@@ -1,0 +1,5 @@
+"Metamod Plugin"
+{
+    "alias" "floatclipfix"
+    "file" "addons/floatclipfix/bin/floatclipfix_mm_i486.so"
+}
