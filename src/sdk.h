@@ -56,6 +56,19 @@ bool protect(const fcf::Sweep& sweep, trace_t& out, World& world, StillEligible 
     if (result.action == fcf::Action::Replace || result.action == fcf::Action::Wall)
         out = world.retryTrace;
 
+    if (result.action == fcf::Action::Block) {
+        const Vector normal = vector(result.normal);
+        out.plane.normal = normal;
+        out.plane.dist = normal.Dot(vector(result.end));
+        out.plane.type = PLANE_ANYZ;
+        out.plane.signbits = (normal.x < 0) | (normal.y < 0) << 1 | (normal.z < 0) << 2;
+        out.contents = CONTENTS_SOLID;
+        out.dispFlags = 0;
+        out.hitgroup = 0;
+        out.hitbox = 0;
+        out.m_pEnt = world.entity();
+    }
+
     out.fraction = result.fraction;
     out.endpos = vector(result.end);
     return true;

@@ -1,2 +1,2 @@
 #pragma once
-#define FLOATCLIPFIX_VERSION "0.2.0"
+#define FLOATCLIPFIX_VERSION "0.2.1"

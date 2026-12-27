@@ -102,10 +102,14 @@ struct World {
         return tr.allsolid || tr.startsolid;
     }
 
-    Sweep retry(Vec end) {
+    CBaseEntity* entity() const { return frame.world; }
+
+    Sweep retry(Vec end) { return sweep(start, end); }
+
+    Sweep sweep(Vec from, Vec end) {
         Ray_t ray;
 
-        ray.Init(sdk::vector(start), sdk::vector(end), mins, maxs);
+        ray.Init(sdk::vector(from), sdk::vector(end), mins, maxs);
         cast(ray, retryTrace);
 
         if (!sdk::worldHit(retryTrace, frame.world)) return {};

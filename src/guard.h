@@ -23,12 +23,13 @@ struct Sweep {
     double wallLimit = NAN;
 };
 
-enum class Action { Pass, Shorten, Replace, Wall };
+enum class Action { Pass, Shorten, Replace, Wall, Block };
 
 struct Result {
     Action action = Action::Pass;
     float fraction = 0;
     Vec end{};
+    Vec normal{};
     bool change() const { return action != Action::Pass; }
 };
 
@@ -70,6 +71,48 @@ Result checkWall(const Sweep& s, float length2, World& world) {
     return {Action::Wall, fraction, hit.end};
 }
 
+
+template<class World>
+Result block(const Sweep& s, float length2, float lo, Vec safe, Vec blocked, World& world) {
+    const float length = sqrtf(length2);
+    const Vec dir = s.delta * (1.0f / length);
+    constexpr float push = contactEpsilon;
+
+    auto clears = [&](Vec n) {
+        return opposing(n, s.delta) && !world.solid(blocked + n * push);
+    };
+
+    const Sweep touch = world.sweep(safe, safe + dir * (contactEpsilon * 0.99f));
+    Vec normal{};
+    bool found = !touch.allSolid && !touch.startSolid && touch.fraction < 1 && clears(touch.normal);
+    if (found) normal = touch.normal;
+
+    const Vec axes[] = {
+        {s.delta.x > 0 ? -1.0f : 1.0f, 0, 0},
+        {0, s.delta.y > 0 ? -1.0f : 1.0f, 0},
+        {0, 0, s.delta.z > 0 ? -1.0f : 1.0f},
+    };
+    for (int i = 0; i < 3 && !found; ++i) {
+        if (!clears(axes[i])) continue;
+        normal = axes[i];
+        found = true;
+    }
+
+    if (!found) {
+        const float flat = sqrtf(s.delta.x*s.delta.x + s.delta.y*s.delta.y);
+        if (!(flat > 0)) return {};
+        
+        normal = {-s.delta.x / flat, -s.delta.y / flat, 0};
+    }
+
+    float fraction = lo + contactEpsilon / (normal.dot(dir) * length);
+    if (!(fraction > 0)) return {Action::Block, 0, s.start, normal};
+
+    const Vec end = s.start + s.delta * fraction;
+    if (world.solid(end)) return {Action::Block, 0, s.start, normal};
+    return {Action::Block, fraction, end, normal};
+}
+
 template<class World>
 Result inspect(const Sweep& s, World& world) {
     if (s.allSolid || s.startSolid ||
@@ -106,7 +149,6 @@ Result inspect(const Sweep& s, World& world) {
             return {Action::Replace, f, contact.end};
     }
 
-    if (s.fraction == 1 || !opposing(s.normal, s.delta)) return {};
     float lo = 0;
     Vec safe = s.start;
     for (int i = 0; i < 12; ++i) {
@@ -123,7 +165,8 @@ Result inspect(const Sweep& s, World& world) {
     }
 
     const Vec retreat = s.end - safe;
-    if (retreat.dot(retreat) > 0.25f * 0.25f) return {};
-    return {Action::Shorten, lo, safe};
+    if (s.fraction < 1 && opposing(s.normal, s.delta) && retreat.dot(retreat) <= 0.25f * 0.25f)
+        return {Action::Shorten, lo, safe};
+    return block(s, length2, lo, safe, blocked, world);
 }
 } // namespace fcf
